@@ -30,6 +30,21 @@ SITE_BASE = os.environ.get('SITE_BASE', 'https://ligadeleste.eslrd.com/').rstrip
 PUBLIC_DIRS = ['css', 'js', 'data', 'fotos', 'logos', 'admin', 'icons']
 PUBLIC_FILES_RE = re.compile(r'^[\w-]+\.html$')
 
+# Direcciones de la web vieja (Google Sites) -> página nueva. Google las tiene guardadas y,
+# sin esto, dan error 404. Para agregar otra: 'direccion-vieja': 'pagina-nueva'.
+# GitHub Pages no permite redirecciones del servidor, así que se crea una página mínima
+# que lleva al instante a la nueva (Google la trata como una redirección permanente).
+REDIRECCIONES = {
+    'inicio': '',
+    'home': '',
+    'competiciones': '#competicion',
+    'super-copa': '#competicion',
+    'supercopa': '#competicion',
+    'competiciones/super-copa': '#competicion',
+    'genesis': 'historia.html',
+    'génesis': 'historia.html',
+}
+
 MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
           'septiembre', 'octubre', 'noviembre', 'diciembre']
 TIPOS = {'aviso': 'Aviso', 'jornada': 'Jornada', 'evento': 'Evento', 'institucional': 'La liga'}
@@ -168,6 +183,25 @@ def con_analytics(texto):
     return texto.replace('</head>', a + '</head>', 1) if a else texto
 
 
+def pagina_redireccion(destino):
+    url = html.escape(SITE_BASE + destino)
+    canonica = html.escape(SITE_BASE + destino.split('#')[0])
+    return f"""<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Liga del Este</title>
+<link rel="canonical" href="{canonica}">
+<meta http-equiv="refresh" content="0; url={url}">
+<script>location.replace({json.dumps(SITE_BASE + destino)});</script>
+</head>
+<body>
+<p>Esta página se mudó. <a href="{url}">Ir a la nueva página de la Liga del Este</a>.</p>
+</body>
+</html>
+"""
+
+
 def main():
     noticias = leer_noticias()
     print(f'{len(noticias)} noticias')
@@ -214,6 +248,13 @@ def main():
         f.write('</urlset>\n')
     with open(os.path.join(OUT, 'robots.txt'), 'w', encoding='utf-8') as f:
         f.write(f'User-agent: *\nDisallow: /admin/\nSitemap: {SITE_BASE}sitemap.xml\n')
+
+    # Páginas de la web vieja que llevan a la nueva (no van en el sitemap).
+    for vieja, destino in REDIRECCIONES.items():
+        carpeta = os.path.join(OUT, *vieja.split('/'))
+        os.makedirs(carpeta, exist_ok=True)
+        with open(os.path.join(carpeta, 'index.html'), 'w', encoding='utf-8') as f:
+            f.write(pagina_redireccion(destino))
 
     # GitHub Pages: servir los archivos tal cual (sin Jekyll).
     open(os.path.join(OUT, '.nojekyll'), 'w').close()
